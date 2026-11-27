@@ -1,0 +1,26 @@
+{
+  "info": {
+    "name": "Task API",
+    "description": "Core CRUD, natural language, subtasks, breakdown, validation, and idempotency requests.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {"key": "baseUrl", "value": "http://127.0.0.1:8000/api"},
+    {"key": "taskId", "value": "1"},
+    {"key": "subtaskId", "value": "2"}
+  ],
+  "item": [
+    {"name": "Create task (sets taskId)", "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\n  \"title\": \"Prepare monthly budget and pay rent\",\n  \"description\": \"Review budget, then pay rent\",\n  \"completed\": false,\n  \"due_date\": \"2026-12-01\",\n  \"priority\": \"high\"\n}"}, "url": "{{baseUrl}}/tasks/"}, "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 201) pm.collectionVariables.set('taskId', pm.response.json().id);"]}}]},
+    {"name": "Create task retry (same key)", "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}, {"key": "Idempotency-Key", "value": "postman-create-retry-1"}], "body": {"mode": "raw", "raw": "{\"title\":\"Idempotency demo\",\"description\":\"Send twice unchanged\"}"}, "url": "{{baseUrl}}/tasks/"}},
+    {"name": "Reuse key with different body (expect 422)", "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}, {"key": "Idempotency-Key", "value": "postman-create-retry-1"}], "body": {"mode": "raw", "raw": "{\"title\":\"Different body\",\"description\":\"Must not create\"}"}, "url": "{{baseUrl}}/tasks/"}},
+    {"name": "List: filter + search + order + page", "request": {"method": "GET", "url": "{{baseUrl}}/tasks/?priority=high&search=rent&ordering=-due_date&page=1"}},
+    {"name": "Retrieve task", "request": {"method": "GET", "url": "{{baseUrl}}/tasks/{{taskId}}/"}},
+    {"name": "Invalid task (expect 400 error envelope)", "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"title\":\"  \",\"description\":\"\",\"completed\":\"yes\",\"due_date\":\"2026-02-30\",\"priority\":\"urgent\"}"}, "url": "{{baseUrl}}/tasks/"}},
+    {"name": "Unknown task (expect 404 error envelope)", "request": {"method": "GET", "url": "{{baseUrl}}/tasks/99999999/"}},
+    {"name": "Create from text", "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}, {"key": "Idempotency-Key", "value": "postman-from-text-1"}], "body": {"mode": "raw", "raw": "{\"text\":\"Remind me to pay rent on the 1st of every month\"}"}, "url": "{{baseUrl}}/tasks/from-text/"}},
+    {"name": "Create subtask", "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"title\":\"Review bank balance\",\"description\":\"Before rent payment\"}"}, "url": "{{baseUrl}}/tasks/{{taskId}}/subtasks/"}, "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 201) pm.collectionVariables.set('subtaskId', pm.response.json().id);"]}}]},
+    {"name": "List subtasks", "request": {"method": "GET", "url": "{{baseUrl}}/tasks/{{taskId}}/subtasks/"}},
+    {"name": "Attempt subtask of subtask (expect 400)", "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"title\":\"Nested\",\"description\":\"Not allowed\"}"}, "url": "{{baseUrl}}/tasks/{{subtaskId}}/subtasks/"}},
+    {"name": "Breakdown task (run twice with same key)", "request": {"method": "POST", "header": [{"key": "Idempotency-Key", "value": "postman-breakdown-1"}], "url": "{{baseUrl}}/tasks/{{taskId}}/breakdown/"}}
+  ]
+}

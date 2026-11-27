@@ -1,0 +1,142 @@
+openapi: 3.0.3
+info:
+  title: Plain English Task API
+  version: 1.0.0
+  description: Task CRUD, plain-English creation, subtasks, breakdown, and idempotency.
+servers:
+  - url: http://127.0.0.1:8000/api
+paths:
+  /tasks/:
+    get:
+      summary: List tasks
+      parameters:
+        - {in: query, name: completed, schema: {type: boolean}}
+        - {in: query, name: priority, schema: {type: string, enum: [low, medium, high]}}
+        - {in: query, name: due_date, schema: {type: string, format: date}}
+        - {in: query, name: search, schema: {type: string}}
+        - {in: query, name: ordering, schema: {type: string}}
+        - {in: query, name: page, schema: {type: integer, minimum: 1}}
+      responses:
+        '200': {description: Paginated tasks}
+        '400': {$ref: '#/components/responses/Error'}
+    post:
+      summary: Create a task
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {$ref: '#/components/requestBodies/TaskInput'}
+      responses:
+        '201': {$ref: '#/components/responses/Task'}
+        '400': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /tasks/from-text/:
+    post:
+      summary: Parse plain English into a task
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [text], properties: {text: {type: string}}}
+            example: {text: Remind me to pay rent on the 1st of every month}
+      responses:
+        '201': {$ref: '#/components/responses/Task'}
+        '400': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /tasks/{id}/:
+    parameters: [{$ref: '#/components/parameters/TaskId'}]
+    get:
+      summary: Retrieve a task
+      responses: {'200': {$ref: '#/components/responses/Task'}, '404': {$ref: '#/components/responses/Error'}}
+    put:
+      summary: Replace a task
+      requestBody: {$ref: '#/components/requestBodies/TaskInput'}
+      responses: {'200': {$ref: '#/components/responses/Task'}, '400': {$ref: '#/components/responses/Error'}, '404': {$ref: '#/components/responses/Error'}}
+    patch:
+      summary: Update a task
+      requestBody: {$ref: '#/components/requestBodies/TaskInput'}
+      responses: {'200': {$ref: '#/components/responses/Task'}, '400': {$ref: '#/components/responses/Error'}, '404': {$ref: '#/components/responses/Error'}}
+    delete:
+      summary: Delete a task and its subtasks
+      responses: {'204': {description: Deleted}, '404': {$ref: '#/components/responses/Error'}}
+  /tasks/{id}/subtasks/:
+    parameters: [{$ref: '#/components/parameters/TaskId'}]
+    get:
+      summary: List subtasks
+      responses: {'200': {description: Subtask array}, '404': {$ref: '#/components/responses/Error'}}
+    post:
+      summary: Create a subtask
+      requestBody: {$ref: '#/components/requestBodies/TaskInput'}
+      responses: {'201': {$ref: '#/components/responses/Task'}, '400': {$ref: '#/components/responses/Error'}, '404': {$ref: '#/components/responses/Error'}}
+  /tasks/{id}/breakdown/:
+    parameters: [{$ref: '#/components/parameters/TaskId'}]
+    post:
+      summary: Break a task into subtasks
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      responses: {'201': {description: Created subtask array}, '400': {$ref: '#/components/responses/Error'}, '404': {$ref: '#/components/responses/Error'}, '422': {$ref: '#/components/responses/Error'}, '502': {$ref: '#/components/responses/Error'}}
+components:
+  parameters:
+    TaskId:
+      in: path
+      name: id
+      required: true
+      schema: {type: integer}
+    IdempotencyKey:
+      in: header
+      name: Idempotency-Key
+      required: false
+      schema: {type: string}
+  requestBodies:
+    TaskInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [title, description]
+            properties:
+              title: {type: string, minLength: 1}
+              description: {type: string, minLength: 1}
+              completed: {type: boolean, default: false}
+              due_date: {type: string, format: date, nullable: true}
+              priority: {type: string, enum: [low, medium, high], default: medium}
+              recurrence: {type: string}
+              parent: {type: integer, nullable: true}
+  responses:
+    Task:
+      description: Task resource
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              id: {type: integer}
+              title: {type: string}
+              description: {type: string}
+              completed: {type: boolean}
+              due_date: {type: string, format: date, nullable: true}
+              priority: {type: string, enum: [low, medium, high]}
+              recurrence: {type: string}
+              parent: {type: integer, nullable: true}
+              created_at: {type: string, format: date-time}
+              updated_at: {type: string, format: date-time}
+    Error:
+      description: Consistent API error
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error:
+                type: object
+                required: [code, message, details]
+                properties:
+                  code: {type: string}
+                  message: {type: string}
+                  details:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        field: {type: string}
+                        issue: {type: string}
